@@ -1,0 +1,11 @@
+[project]
+name = "agentscope"
+version = "0.1.0"
+description = "Flight recorder & debugger for AI agents"
+requires-python = ">=3.9"
+dependencies = []
+[project.optional-dependencies]
+litellm = ["litellm>=1.40"]
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"

@@ -12,6 +12,12 @@ export type Span = {
   model: string | null; prompt_tokens: number | null; completion_tokens: number | null;
   cost_usd: number | string | null; raw_request: any; attributes: any;
 };
+export type EvalRun = { id: number; project: string; label: string | null; git_sha: string | null; model: string | null;
+  config: { top_k?: number; cases?: number }; n: number; passed: number; pass_rate: number; avg_score: number;
+  total_cost: number | string; avg_latency_ms: number; created_at: string; prev_pass_rate?: number | null };
+export type EvalResult = { id: number; case_id: string; question: string; answer: string; score: number; passed: boolean;
+  missing: string[]; forbidden_hit: string[]; latency_ms: number; cost_usd: number | string; trace_run_id: string | null;
+  status: "new" | "regressed" | "fixed" | "same" };
 export type RunDetail = { run: Run; spans: Span[]; findings: Finding[] };
 
 const BASE = import.meta.env.VITE_API_URL ?? "";
@@ -41,3 +47,9 @@ export const fmtCost = (v: number | string | null) => {
 };
 export const fmtWhen = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+export const listEvals = (project: string) => get<EvalRun[]>(`/v1/evals?project=${encodeURIComponent(project)}&limit=30`);
+export const getEval = (id: string) => get<{ eval: EvalRun; previous: EvalRun | null; results: EvalResult[] }>(`/v1/evals/${id}`);
+export const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+export const fmtDelta = (now: number, prev: number | null | undefined) =>
+  prev == null ? "first run" : `${now - prev >= 0 ? "+" : "−"}${Math.abs((now - prev) * 100).toFixed(1)} pts`;

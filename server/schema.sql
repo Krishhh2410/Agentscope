@@ -31,3 +31,17 @@ CREATE TABLE IF NOT EXISTS replays (
   cost_usd NUMERIC(16,10), latency_ms INT, error TEXT, created_at TIMESTAMPTZ DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS replays_span ON replays (span_id, created_at DESC);
+
+-- week 4: quality tracking
+CREATE TABLE IF NOT EXISTS eval_runs (
+  id BIGSERIAL PRIMARY KEY, project TEXT NOT NULL, label TEXT, git_sha TEXT, model TEXT,
+  config JSONB DEFAULT '{}'::jsonb, n INT, passed INT, pass_rate DOUBLE PRECISION, avg_score DOUBLE PRECISION,
+  total_cost NUMERIC(16,10), avg_latency_ms INT, created_at TIMESTAMPTZ DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS eval_runs_project ON eval_runs (project, created_at DESC);
+CREATE TABLE IF NOT EXISTS eval_results (
+  id BIGSERIAL PRIMARY KEY, eval_run_id BIGINT NOT NULL REFERENCES eval_runs(id) ON DELETE CASCADE,
+  case_id TEXT, question TEXT, answer TEXT, score DOUBLE PRECISION, passed BOOLEAN,
+  missing JSONB, forbidden_hit JSONB, latency_ms INT, cost_usd NUMERIC(16,10), trace_run_id UUID
+);
+CREATE INDEX IF NOT EXISTS eval_results_run ON eval_results (eval_run_id);

@@ -10,7 +10,7 @@ from .detectors import run_detectors
 
 DB_URL = os.getenv("DATABASE_URL", "postgresql://agentscope:agentscope@localhost:5432/agentscope")
 API_KEY = os.getenv("AGENTSCOPE_API_KEY")  # optional
-JSON_COLS = ("metadata", "input", "output", "raw_request", "attributes", "messages")
+JSON_COLS = ("metadata", "input", "output", "raw_request", "attributes", "messages", "config", "missing", "forbidden_hit")
 
 class RunIn(BaseModel):
     id: str; name: Optional[str] = None; status: str = "running"
@@ -173,7 +173,9 @@ async def replay(span_id: str, body: ReplayIn):
         out = {"content": m.content, "tool_calls": [tc.model_dump() for tc in (m.tool_calls or [])],
                "finish_reason": resp.choices[0].finish_reason}
         usage = resp.usage
-        try: cost = litellm.completion_cost(completion_response=resp)
+        try:  # price by the full provider/model name we called (resp.model drops the provider prefix)
+            a, b = litellm.cost_per_token(model=params["model"], prompt_tokens=usage.prompt_tokens, completion_tokens=usage.completion_tokens)
+            cost = a + b
         except Exception: cost = None
     except Exception as e:
         err = str(e)[:1000]
@@ -189,3 +191,57 @@ async def replay(span_id: str, body: ReplayIn):
 async def list_replays(span_id: str):
     rows = await app.state.pool.fetch("SELECT * FROM replays WHERE span_id=$1 ORDER BY created_at DESC LIMIT 20", span_id)
     return [row(r) for r in rows]
+
+
+# ---------- quality tracking (evals) ----------
+class EvalResultIn(BaseModel):
+    case_id: str; question: str = ""; answer: str = ""; score: float = 0.0; passed: bool = False
+    missing: list = []; forbidden_hit: list = []; latency_ms: int = 0; cost_usd: float = 0.0
+    trace_run_id: Optional[str] = None
+
+class EvalIn(BaseModel):
+    project: str = "default"; label: Optional[str] = None; git_sha: Optional[str] = None; model: Optional[str] = None
+    config: dict = {}; results: list[EvalResultIn]
+
+@app.post("/v1/evals")
+async def create_eval(e: EvalIn, x_api_key: Optional[str] = Header(None)):
+    if API_KEY and x_api_key != API_KEY: raise HTTPException(401, "bad api key")
+    if not e.results: raise HTTPException(400, "no results")
+    n = len(e.results); passed = sum(r.passed for r in e.results)
+    async with app.state.pool.acquire() as c, c.transaction():
+        eid = await c.fetchval("""INSERT INTO eval_runs (project,label,git_sha,model,config,n,passed,pass_rate,avg_score,total_cost,avg_latency_ms)
+          VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11) RETURNING id""",
+          e.project, e.label, e.git_sha, e.model, J(e.config), n, passed, passed / n,
+          sum(r.score for r in e.results) / n, sum(r.cost_usd for r in e.results),
+          int(sum(r.latency_ms for r in e.results) / n))
+        for r in e.results:
+            await c.execute("""INSERT INTO eval_results (eval_run_id,case_id,question,answer,score,passed,missing,forbidden_hit,latency_ms,cost_usd,trace_run_id)
+              VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10,$11)""",
+              eid, r.case_id, r.question, r.answer, r.score, r.passed, J(r.missing), J(r.forbidden_hit),
+              r.latency_ms, r.cost_usd, r.trace_run_id)
+    return {"id": eid, "pass_rate": passed / n}
+
+@app.get("/v1/evals")
+async def list_evals(project: str = "doc-analyst-evals", limit: int = 30):
+    rows = [row(r) for r in await app.state.pool.fetch(
+        "SELECT * FROM eval_runs WHERE project=$1 ORDER BY created_at DESC LIMIT $2", project, limit + 1)]
+    for i, r in enumerate(rows):
+        r["prev_pass_rate"] = rows[i + 1]["pass_rate"] if i + 1 < len(rows) else None
+    return rows[:limit]
+
+@app.get("/v1/evals/{eval_id}")
+async def get_eval(eval_id: int):
+    p = app.state.pool
+    ev = await p.fetchrow("SELECT * FROM eval_runs WHERE id=$1", eval_id)
+    if not ev: raise HTTPException(404, "eval not found")
+    ev = row(ev)
+    prev = await p.fetchrow("SELECT * FROM eval_runs WHERE project=$1 AND created_at < $2 ORDER BY created_at DESC LIMIT 1",
+                            ev["project"], ev["created_at"])
+    results = [row(r) for r in await p.fetch("SELECT * FROM eval_results WHERE eval_run_id=$1 ORDER BY id", eval_id)]
+    before = {}
+    if prev:
+        before = {r["case_id"]: r["passed"] for r in await p.fetch("SELECT case_id, passed FROM eval_results WHERE eval_run_id=$1", prev["id"])}
+    for r in results:
+        was = before.get(r["case_id"])
+        r["status"] = "new" if was is None else "regressed" if was and not r["passed"] else "fixed" if (not was) and r["passed"] else "same"
+    return {"eval": ev, "previous": row(prev) if prev else None, "results": results}

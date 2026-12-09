@@ -1,0 +1,15 @@
+[
+  {"id": "termination-notice", "question": "How much written notice is needed to terminate for convenience?", "expect": ["30 days|thirty"], "forbid": ["60 days", "90 days", "45 days"]},
+  {"id": "payment-terms", "question": "Within how many days must invoices be paid?", "expect": ["45"], "forbid": ["30 days"]},
+  {"id": "late-interest", "question": "What interest applies to overdue payments?", "expect": ["1.5%"]},
+  {"id": "liability-cap", "question": "What is the cap on liability?", "expect": ["12 months", "fees"], "forbid": ["unlimited"]},
+  {"id": "confidentiality", "question": "How long does confidentiality last after termination?", "expect": ["5 years|five"]},
+  {"id": "governing-law", "question": "Which law governs the agreement?", "expect": ["delaware"]},
+  {"id": "renewal", "question": "How does renewal work, and what notice stops it?", "expect": ["automatic", "60 days|sixty"]},
+  {"id": "warranty", "question": "How long is the service warranty?", "expect": ["12 months"]},
+  {"id": "ip-owner", "question": "Who owns the deliverables?", "expect": ["customer"], "forbid": ["supplier owns"]},
+  {"id": "breach-notice", "question": "How fast must the supplier report a data breach?", "expect": ["72 hours|72-hour"]},
+  {"id": "multi-hop", "question": "If I give termination notice today, how many days until it ends, and how long after that does confidentiality last?", "expect": ["30", "5 years|five"]},
+  {"id": "abstain-penalty", "question": "What is the early termination penalty fee?", "abstain": true, "forbid": ["$"]},
+  {"id": "abstain-ceo", "question": "Who is the CEO of the supplier?", "abstain": true}
+]

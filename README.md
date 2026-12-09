@@ -41,3 +41,7 @@ prompt, response, tool calls requested, tokens, cost, latency, errors, `optional
 
 ### Replay a step with a different model or prompt
 ![Replay](docs/replay.png)
+
+### Quality tracking: score every code change
+![Quality](docs/quality.png)
+![Quality detail](docs/quality-detail.png)

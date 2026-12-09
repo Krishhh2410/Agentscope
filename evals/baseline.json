@@ -1,0 +1,21 @@
+{
+  "pass_rate": 1.0,
+  "model": "groq/openai/gpt-oss-20b",
+  "top_k": 2,
+  "git_sha": "e7709c8",
+  "cases": {
+    "termination-notice": true,
+    "payment-terms": true,
+    "late-interest": true,
+    "liability-cap": true,
+    "confidentiality": true,
+    "governing-law": true,
+    "renewal": true,
+    "warranty": true,
+    "ip-owner": true,
+    "breach-notice": true,
+    "multi-hop": true,
+    "abstain-penalty": true,
+    "abstain-ceo": true
+  }
+}

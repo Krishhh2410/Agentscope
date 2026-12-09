@@ -8,7 +8,12 @@ CLAUSES = [c.strip() for c in (Path(__file__).parent / "contract.txt").read_text
 STOP = set("the a an and or of to in on for with is are was were be by at as it this that from how what which who when "
            "does do did can many much long if i my me after before then than their there".split())
 
-def _stem(w): w = w[:-1] if w.endswith("s") and len(w) > 3 else w; return w[:5]
+def _stem(w):
+    for suf in ("ing", "ed", "es", "s"):
+        if w.endswith(suf) and len(w) - len(suf) >= 3:
+            w = w[: -len(suf)]
+            break
+    return w[:5]
 def _words(t): return {_stem(w) for w in re.findall(r"[a-z0-9%.]+", t.lower()) if w not in STOP and len(w) > 1}
 
 _DF = {}

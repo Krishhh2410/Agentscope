@@ -5,12 +5,15 @@ services:
     ports: ["5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck: { test: ["CMD", "pg_isready", "-U", "agentscope"], interval: 3s, retries: 10 }
-  redis:            # used from week 3 (detector queue)
+  redis:            # reserved for a queue-based detector worker when scaling out
     image: redis:7
     ports: ["6379:6379"]
   api:
     build: ./server
-    environment: { DATABASE_URL: "postgresql://agentscope:agentscope@db:5432/agentscope" }
+    environment:
+      DATABASE_URL: "postgresql://agentscope:agentscope@db:5432/agentscope"
+      GROQ_API_KEY: ${GROQ_API_KEY:-}          # read from the .env file next to this one (used by replay)
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"     # don't download the price list on startup
     ports: ["8000:8000"]
     depends_on: { db: { condition: service_healthy } }
 volumes: { pgdata: {} }

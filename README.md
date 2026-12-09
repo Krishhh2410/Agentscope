@@ -29,3 +29,15 @@ prompt, response, tool calls requested, tokens, cost, latency, errors, `optional
 - SDK never blocks or crashes your agent (background batched exporter, bounded queue, swallowed errors)
 - Secrets/emails redacted before leaving the process
 - Large payloads truncated at 32 KB/field
+
+
+## Screenshots
+
+### Runs, with problems flagged automatically
+![Runs](docs/runs.png)
+
+### Failure detection on a deliberately broken agent
+![Problems](docs/problems.png)
+
+### Replay a step with a different model or prompt
+![Replay](docs/replay.png)

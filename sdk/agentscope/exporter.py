@@ -1,5 +1,5 @@
 """Non-blocking batched exporter. Golden rule: the SDK must NEVER slow down or crash the agent."""
-import atexit, json, logging, queue, re, threading, time, urllib.request
+import atexit, json, logging, os, queue, re, threading, time, urllib.request
 
 log = logging.getLogger("agentscope")
 
@@ -72,8 +72,11 @@ class Exporter:
 
 _exporter = _NoOp()
 
-def init(project="default", endpoint="http://localhost:8000", api_key=None, **kw):
+def init(project="default", endpoint=None, api_key=None, **kw):
+    """endpoint / api_key fall back to AGENTSCOPE_ENDPOINT / AGENTSCOPE_API_KEY."""
     global _exporter
+    endpoint = endpoint or os.getenv("AGENTSCOPE_ENDPOINT") or "http://localhost:8000"
+    api_key = api_key or os.getenv("AGENTSCOPE_API_KEY")
     _exporter = Exporter(endpoint, project, api_key, **kw)
     return _exporter
 

@@ -1,0 +1,33 @@
+# Rendered by deploy/setup.sh. SITE is either your domain (automatic HTTPS) or ":80" (plain HTTP).
+SITE {
+	encode gzip
+
+	# Agents and CI send data here. These routes are protected by the API key, not the password.
+	@ingest path /v1/ingest
+	@evalpost {
+		path /v1/evals
+		method POST
+	}
+	handle @ingest {
+		reverse_proxy api:8000
+	}
+	handle @evalpost {
+		reverse_proxy api:8000
+	}
+
+	# Everything else (dashboard, reading runs, replay) needs the dashboard password.
+	handle /v1/* {
+		basicauth {
+			BASIC_USER BASIC_HASH
+		}
+		reverse_proxy api:8000
+	}
+	handle {
+		basicauth {
+			BASIC_USER BASIC_HASH
+		}
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

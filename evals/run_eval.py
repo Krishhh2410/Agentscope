@@ -6,7 +6,7 @@
   python evals/run_eval.py --no-server --baseline evals/baseline.json     # CI gate
   python evals/run_eval.py --no-server --save-baseline                    # accept the current score as the new bar
 """
-import argparse, json, re, subprocess, sys, time, urllib.request
+import argparse, json, os, re, subprocess, sys, time, urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -52,8 +52,8 @@ def main():
     p.add_argument("--label", default=None)
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--project", default="doc-analyst-evals")
-    p.add_argument("--server", default="http://localhost:8000")
-    p.add_argument("--api-key", default=None)
+    p.add_argument("--server", default=os.getenv("AGENTSCOPE_ENDPOINT", "http://localhost:8000"))
+    p.add_argument("--api-key", default=os.getenv("AGENTSCOPE_API_KEY"))
     p.add_argument("--no-server", action="store_true")
     p.add_argument("--baseline", default=None, help="fail if pass rate falls below this baseline.json")
     p.add_argument("--max-drop", type=float, default=0.05)
@@ -94,7 +94,7 @@ def main():
         try:
             res = post(a.server + "/v1/evals", {"project": a.project, "label": label, "git_sha": sha, "model": "mock" if a.mock else a.model,
                        "config": {"top_k": a.top_k, "cases": n}, "results": results}, a.api_key)
-            print(f"Sent to dashboard (eval #{res['id']}): {a.server.replace(':8000', ':5173')}/#/quality/{res['id']}")
+            print(f"Sent to dashboard (eval #{res['id']}): {a.server.replace(':8000', ':5173')}/#/quality/{res['id']}  (on a deployed server: {a.server}/#/quality/{res['id']})")
         except Exception as e:
             print(f"(couldn't reach the server: {e})")
 

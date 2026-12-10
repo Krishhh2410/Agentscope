@@ -32,6 +32,8 @@ class ReplayIn(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app):
+    if os.getenv("AGENTSCOPE_ENV") == "prod" and not API_KEY:
+        raise RuntimeError("AGENTSCOPE_API_KEY must be set when AGENTSCOPE_ENV=prod")
     app.state.pool = await asyncpg.create_pool(DB_URL, min_size=1, max_size=10)
     async with app.state.pool.acquire() as c:
         await c.execute((Path(__file__).parent.parent / "schema.sql").read_text())

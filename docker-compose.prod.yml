@@ -1,0 +1,31 @@
+# Production stack: only Caddy is reachable from the internet (ports 80/443).
+# Postgres and the API stay on the private Docker network.
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agentscope
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: agentscope
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "agentscope"], interval: 5s, retries: 10 }
+  api:
+    build: ./server
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://agentscope:${DB_PASSWORD}@db:5432/agentscope
+      AGENTSCOPE_ENV: prod
+      AGENTSCOPE_API_KEY: ${AGENTSCOPE_API_KEY}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+    depends_on: { db: { condition: service_healthy } }
+  web:
+    build: ./dashboard
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [api]
+volumes: { pgdata: {}, caddy_data: {} }
